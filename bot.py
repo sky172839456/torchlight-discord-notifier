@@ -36,14 +36,36 @@ def category_samples(news):
     return samples
 
 
+def pending_articles(news, sent_ids):
+    return [item for item in news if item["id"] not in sent_ids]
+
+
+def check(news):
+    sent_ids = load_sent_ids()
+    for category in CATEGORIES:
+        print(f"{category}：{sum(1 for item in news if item['category'] == category)} 則")
+    if sent_ids is None:
+        print("尚無去重紀錄：正式執行只會建立基準，不發送")
+        return
+    targets = pending_articles(news, sent_ids)
+    print(f"正式執行會發送：{len(targets)} 則（只檢查，未發送、未改紀錄）")
+    for article in reversed(targets):
+        print(f"- {article.get('date', '-')}｜{article['category']}｜{article['title']}｜{article['id']}")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--test", action="store_true")
+    parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
 
     news = fetch_news()
     if not news:
         raise RuntimeError("官網沒有抓到任何公告或活動")
+
+    if args.check:
+        check(news)
+        return
 
     if args.test:
         if not TEST_WEBHOOK_URL:
@@ -65,7 +87,7 @@ def main():
         print("首次執行：已建立基準，不補發舊公告")
         return
 
-    targets = [item for item in news if item["id"] not in sent_ids]
+    targets = pending_articles(news, sent_ids)
     for article in reversed(targets):
         send_article(WEBHOOK_URL, article)
         sent_ids.add(article["id"])

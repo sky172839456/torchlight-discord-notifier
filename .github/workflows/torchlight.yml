@@ -6,7 +6,8 @@ on:
       mode:
         description: "Notification mode"
         type: choice
-        options: [test, formal]
+        # check: fetch the site and list what formal would send, without sending or saving anything.
+        options: [test, formal, check]
         default: test
         required: true
   schedule:
@@ -21,7 +22,9 @@ permissions:
 
 jobs:
   notify:
-    runs-on: ubuntu-latest
+    # Pinned (2026-12-15): ubuntu-latest moved to 26.04 on 2026-11-10 and Playwright 1.58 could not install
+    # chromium there, so every run failed for a month. Change the image and the Playwright version together.
+    runs-on: ubuntu-26.04
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -45,7 +48,9 @@ jobs:
           WEBHOOK_URL: ${{ secrets.WEBHOOK_URL }}
           TEST_WEBHOOK_URL: ${{ secrets.TEST_WEBHOOK_URL }}
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.mode }}" != "formal" ]; then
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.mode }}" = "check" ]; then
+            python bot.py --check
+          elif [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.mode }}" != "formal" ]; then
             python bot.py --test
           else
             python bot.py
